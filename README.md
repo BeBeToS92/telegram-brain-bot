@@ -49,6 +49,25 @@ journalctl -u brain-bot -f
 
 Edit `User` and the paths in the unit file if yours differ from `/home/pi/telegram-brain-bot`.
 
+## Running with Docker
+
+Build and run directly on the Pi (native aarch64 build — no cross-compiling wheels for `ctranslate2`/`av`):
+
+```bash
+git clone <this repo> ~/telegram-brain-bot && cd ~/telegram-brain-bot
+cp .env.example .env   # fill it in; leave NOTES_DIR as-is, it's overridden by compose
+
+# point at your vault's inbox folder on the host
+echo "VAULT_INBOX_PATH=/home/pi/vault/Inbox" >> .env
+
+docker compose up -d --build
+docker compose logs -f
+```
+
+The Whisper model cache lives in a named volume (`whisper-cache`), so it survives `docker compose down` and isn't re-downloaded on every restart. If you use `GIT_SYNC=true` with an SSH remote, uncomment the `~/.ssh` and `~/.gitconfig` mounts in `docker-compose.yml`.
+
+To update after a `git pull`: `docker compose up -d --build`.
+
 ## Getting notes into your vault
 
 `NOTES_DIR` can be any folder. There are two common setups:

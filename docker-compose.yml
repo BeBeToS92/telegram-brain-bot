@@ -1,0 +1,20 @@
+services:
+  brain-bot:
+    build: .
+    image: telegram-brain-bot:latest
+    container_name: telegram-brain-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Path inside the container; the real vault folder is bind-mounted below.
+      NOTES_DIR: /notes
+    volumes:
+      - ${VAULT_INBOX_PATH:-./notes}:/notes
+      - whisper-cache:/home/bot/.cache
+      # Uncomment if GIT_SYNC=true and the vault repo pushes over SSH:
+      # - ~/.ssh:/home/bot/.ssh:ro
+      # - ~/.gitconfig:/home/bot/.gitconfig:ro
+
+volumes:
+  whisper-cache:
