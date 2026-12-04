@@ -3,9 +3,12 @@ import logging
 import tempfile
 from pathlib import Path
 
+import httpx
 from telegram import Update
+from telegram.constants import ParseMode
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
+from .brain_api import BrainApi, format_inbox, format_results
 from .config import Config
 from .git_sync import commit_and_push
 from .notes import Note, save
@@ -73,8 +76,41 @@ def build_app(cfg: Config, transcriber: Transcriber) -> Application:
         user = update.effective_user
         log.warning("Ignoring message from unauthorized user %s (%s)", user.id if user else "?", user.username if user else "?")
 
+    brain = (BrainApi(cfg.brain_api_url, cfg.brain_api_token, cfg.brain_public_url)
+             if cfg.brain_api_url and cfg.brain_api_token else None)
+
+    async def reply_html(msg, text: str) -> None:
+        await msg.reply_text(text, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
+
+    async def cmd_q(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        msg = update.effective_message
+        query = " ".join(context.args or []).strip()
+        if not query:
+            await msg.reply_text("Usage: /q <search terms>")
+            return
+        try:
+            hits = await brain.search(query, limit=5)
+        except httpx.HTTPError:
+            log.exception("brain-api search failed")
+            await msg.reply_text("❌ Search is unavailable right now.")
+            return
+        await reply_html(msg, format_results(query, hits, brain.public_url))
+
+    async def cmd_inbox(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
+        msg = update.effective_message
+        try:
+            count, notes = await brain.inbox(limit=15)
+        except httpx.HTTPError:
+            log.exception("brain-api inbox failed")
+            await msg.reply_text("❌ Inbox is unavailable right now.")
+            return
+        await reply_html(msg, format_inbox(count, notes, brain.public_url))
+
     app = Application.builder().token(cfg.telegram_token).build()
     app.add_handler(CommandHandler("start", start, filters=allowed))
+    if brain:
+        app.add_handler(CommandHandler("q", cmd_q, filters=allowed))
+        app.add_handler(CommandHandler("inbox", cmd_inbox, filters=allowed))
     app.add_handler(MessageHandler(allowed & (filters.VOICE | filters.AUDIO), on_audio))
     app.add_handler(MessageHandler(allowed & filters.TEXT & ~filters.COMMAND, on_text))
     app.add_handler(MessageHandler(~allowed, on_unauthorized))

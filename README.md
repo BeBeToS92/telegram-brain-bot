@@ -75,6 +75,21 @@ To update after a `git pull`: `docker compose up -d --build`.
 - **Git**: point `NOTES_DIR` at the inbox folder of a git-cloned vault and set `GIT_SYNC=true`. Each note is then committed and pushed. On your computer, use the Obsidian Git plugin or `git pull`.
 - **Syncthing**: sync `NOTES_DIR` with your vault's inbox folder. No git is needed.
 
+## Searching the vault (`/q`, `/inbox`)
+
+When [brain-api](../brain-api) runs on the same host, set these in `.env`:
+
+```
+BRAIN_API_URL=http://127.0.0.1:8080
+BRAIN_API_TOKEN=<same value as brain-api's BRAIN_API_TOKEN>
+BRAIN_PUBLIC_URL=https://pi.<tailnet>.ts.net
+```
+
+- `/q <terms>` returns the top 5 notes, each with a snippet, an **Obsidian** link and a **web** link. The Obsidian link goes through brain-api's `/open/…`, which redirects to `obsidian://open?...`, so tapping it on Android opens the note in Obsidian.
+- `/inbox` shows the inbox count and the newest titles.
+
+Leave `BRAIN_API_URL` empty and these commands aren't registered. The bot then behaves exactly as before.
+
 ## Choosing a model
 
 | Model  | Speed on Pi 5 | Accuracy |
