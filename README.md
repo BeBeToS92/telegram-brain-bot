@@ -90,3 +90,7 @@ Set `WHISPER_LANGUAGE` (for example `it`) if you always speak the same language.
 ```bash
 .venv/bin/pytest
 ```
+
+## License
+
+[MIT](LICENSE)
