@@ -13,6 +13,7 @@ class Config:
     whisper_model: str
     whisper_compute_type: str
     whisper_language: str | None
+    default_lang: str
     git_sync: bool
 
 
@@ -38,5 +39,6 @@ def load_config() -> Config:
         whisper_model=os.environ.get("WHISPER_MODEL", "small"),
         whisper_compute_type=os.environ.get("WHISPER_COMPUTE_TYPE", "int8"),
         whisper_language=os.environ.get("WHISPER_LANGUAGE") or None,
+        default_lang=os.environ.get("DEFAULT_LANG", "it").strip().lower() or "it",
         git_sync=os.environ.get("GIT_SYNC", "false").lower() in {"1", "true", "yes"},
     )

@@ -1,3 +1,4 @@
+import json
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -7,15 +8,18 @@ from pathlib import Path
 _UNSAFE = re.compile(r'[\\/:*?"<>|#^\[\]\n\r\t]+')
 _TITLE_WORDS = 8
 
+# Kinds that carry a raw Whisper transcript worth rewriting (see brain-core's polish job).
+POLISHABLE = frozenset({"voice", "audio"})
+
 
 @dataclass
 class Note:
     kind: str  # "voice", "audio" or "text"
     body: str
     created: datetime
-    language: str | None = None
+    lang: str = "it"  # note language: detected by Whisper for audio, a configured default for text
     duration: float | None = None
-    tags: list[str] = field(default_factory=lambda: ["inbox", "telegram"])
+    tags: list[str] = field(default_factory=lambda: ["meta/inbox", "type/inbox"])
 
     @property
     def title(self) -> str:
@@ -25,18 +29,29 @@ class Note:
 
 
 def render(note: Note) -> str:
+    """Vault frontmatter contract (title, type, lang, aliases, tags, created, status) plus capture keys.
+
+    `polish: pending` is the whole contract with brain-core: it rewrites the body of
+    voice/audio notes once and keeps this raw transcript in a callout. Text is never polished.
+    """
     lines = [
         "---",
-        f"created: {note.created.isoformat(timespec='seconds')}",
+        f"title: {json.dumps(note.title, ensure_ascii=False)}",
+        "type: inbox",
+        f"lang: {note.lang}",
+        "aliases: []",
+        "tags:",
+        *(f"  - {tag}" for tag in note.tags),
+        f"created: {note.created:%Y-%m-%d}",
+        "status: draft",
         "source: telegram",
-        f"type: {note.kind}",
+        f"kind: {note.kind}",
+        f"captured: {note.created.isoformat(timespec='seconds')}",
     ]
-    if note.language:
-        lines.append(f"language: {note.language}")
     if note.duration is not None:
         lines.append(f"duration: {round(note.duration)}")
-    lines.append("tags:")
-    lines.extend(f"  - {tag}" for tag in note.tags)
+    if note.kind in POLISHABLE:
+        lines.append("polish: pending")
     lines.append("---")
     return "\n".join(lines) + f"\n\n{note.body.strip()}\n"
 

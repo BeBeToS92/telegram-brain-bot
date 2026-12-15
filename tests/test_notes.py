@@ -14,22 +14,41 @@ def test_title_falls_back_to_kind():
     assert Note(kind="voice", body="  ?? ", created=CREATED).title == "Voice"
 
 
-def test_render_frontmatter():
-    note = Note(kind="voice", body="ciao mondo", created=CREATED, language="it", duration=12.6)
+def test_render_voice_frontmatter_follows_vault_contract_and_marks_polish_pending():
+    note = Note(kind="voice", body="ciao mondo", created=CREATED, lang="it", duration=12.6)
     assert render(note) == (
         "---\n"
-        "created: 2026-09-27T21:30:00+00:00\n"
-        "source: telegram\n"
-        "type: voice\n"
-        "language: it\n"
-        "duration: 13\n"
+        'title: "ciao mondo"\n'
+        "type: inbox\n"
+        "lang: it\n"
+        "aliases: []\n"
         "tags:\n"
-        "  - inbox\n"
-        "  - telegram\n"
+        "  - meta/inbox\n"
+        "  - type/inbox\n"
+        "created: 2026-09-27\n"
+        "status: draft\n"
+        "source: telegram\n"
+        "kind: voice\n"
+        "captured: 2026-09-27T21:30:00+00:00\n"
+        "duration: 13\n"
+        "polish: pending\n"
         "---\n"
         "\n"
         "ciao mondo\n"
     )
+
+
+def test_audio_is_polishable_text_is_not():
+    audio = render(Note(kind="audio", body="x y", created=CREATED))
+    text = render(Note(kind="text", body="x y", created=CREATED))
+    assert "polish: pending" in audio
+    assert "polish:" not in text
+
+
+def test_title_with_colon_and_quotes_stays_valid_yaml():
+    note = Note(kind="text", body='say "hi": it\'s fine', created=CREATED)
+    line = next(ln for ln in render(note).splitlines() if ln.startswith("title:"))
+    assert line.startswith('title: "') and line.endswith('"')
 
 
 def test_save_avoids_overwriting(tmp_path):

@@ -33,7 +33,7 @@ def build_app(cfg: Config, transcriber: Transcriber) -> Application:
 
     async def on_text(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
         msg = update.effective_message
-        note = Note(kind="text", body=msg.text, created=msg.date.astimezone())
+        note = Note(kind="text", body=msg.text, created=msg.date.astimezone(), lang=cfg.default_lang)
         path = await store(note)
         await msg.reply_text(f"✅ Saved {path.name}")
 
@@ -62,7 +62,7 @@ def build_app(cfg: Config, transcriber: Transcriber) -> Application:
             kind=kind,
             body=result.text,
             created=msg.date.astimezone(),
-            language=result.language,
+            lang=result.language or cfg.default_lang,
             duration=result.duration,
         )
         path = await store(note)

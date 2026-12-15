@@ -6,18 +6,26 @@ Each message becomes one note:
 
 ```markdown
 ---
-created: 2026-09-27T23:30:00+02:00
-source: telegram
-type: voice
-language: it
-duration: 42
+title: "The transcribed text"
+type: inbox
+lang: it
+aliases: []
 tags:
-  - inbox
-  - telegram
+  - meta/inbox
+  - type/inbox
+created: 2026-09-27
+status: draft
+source: telegram
+kind: voice
+captured: 2026-09-27T23:30:00+02:00
+duration: 42
+polish: pending
 ---
 
 The transcribed text…
 ```
+
+The frontmatter follows the vault's note contract. `kind` is `voice`, `audio` or `text`. `polish: pending` is written for voice and audio notes only: it is the hand-off to an optional separate service that rewrites the raw transcript later. If you don't run one, the key is harmless and you can ignore it. Tags are the vault's tags; change `Note.tags` in `notes.py` if your vault uses other ones.
 
 Files are named `YYYY-MM-DD HHMM <first words>.md`.
 
