@@ -19,6 +19,7 @@ class Config:
     api_base: str = "http://127.0.0.1:8080"
     api_token: str = ""
     public_base: str = ""
+    inbox_dir: str = "00-Inbox"    # where notes_dir sits inside the vault, for /similar
 
 
 def load_config() -> Config:
@@ -48,4 +49,5 @@ def load_config() -> Config:
         api_base=os.environ.get("BRAIN_API_BASE", "http://127.0.0.1:8080").strip(),
         api_token=os.environ.get("BRAIN_API_TOKEN", "").strip(),
         public_base=os.environ.get("BRAIN_PUBLIC_BASE", "").strip(),
+        inbox_dir=os.environ.get("BRAIN_INBOX_DIR", "00-Inbox").strip().strip("/"),
     )

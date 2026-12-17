@@ -7,8 +7,8 @@ from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
 from .config import Config
-from .core_client import CoreClient, CoreUnavailable
-from .formatting import inbox_message, search_message
+from .core_client import CoreClient, CoreUnavailable, NotIndexed
+from .formatting import inbox_message, search_message, similar_message
 from .git_sync import commit_and_push, remove_and_push
 from .history import History
 from .notes import Note, save
@@ -36,7 +36,7 @@ def build_app(cfg: Config, transcriber: Transcriber) -> Application:
     async def start(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
         await update.effective_message.reply_text(
             "Send me a voice message or text and I'll save it as a markdown note.\n\n"
-            "/q <terms> search the vault\n/inbox what is waiting\n/last recent captures\n/undo delete the last capture"
+            "/q <terms> search the vault\n/inbox what is waiting\n/similar notes like your last capture\n/last recent captures\n/undo delete the last capture"
         )
 
     async def on_text(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
@@ -106,6 +106,23 @@ def build_app(cfg: Config, transcriber: Transcriber) -> Application:
             await update.effective_message.reply_text(
                 inbox_message(*res, cfg.public_base or None), **html)
 
+    async def similar(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
+        recent = history.last(1)
+        if not recent:
+            await update.effective_message.reply_text("Nothing captured since the bot started.")
+            return
+        name = recent[0].path.name
+        rel = f"{cfg.inbox_dir}/{name}" if cfg.inbox_dir else name
+        try:
+            notes = await ask_core(update, lambda c: c.related(rel))
+        except NotIndexed:
+            await update.effective_message.reply_text(
+                f"{name} is not indexed yet (or was renamed). Try again in a few seconds.")
+            return
+        if notes is not None:
+            await update.effective_message.reply_text(
+                similar_message(recent[0].path.stem, notes, cfg.public_base or None), **html)
+
     async def last(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
         recent = history.last(5)
         if not recent:
@@ -135,6 +152,7 @@ def build_app(cfg: Config, transcriber: Transcriber) -> Application:
     app.add_handler(CommandHandler("start", start, filters=allowed))
     app.add_handler(CommandHandler("q", q, filters=allowed))
     app.add_handler(CommandHandler("inbox", inbox, filters=allowed))
+    app.add_handler(CommandHandler("similar", similar, filters=allowed))
     app.add_handler(CommandHandler("last", last, filters=allowed))
     app.add_handler(CommandHandler("undo", undo, filters=allowed))
     app.add_handler(MessageHandler(allowed & (filters.VOICE | filters.AUDIO), on_audio))

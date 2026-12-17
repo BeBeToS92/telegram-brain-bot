@@ -42,3 +42,13 @@ def inbox_message(count: int, notes: list[dict], public_base: str | None) -> str
     if count > len(notes):
         lines.append(f"…and {count - len(notes)} more")
     return "\n".join(lines)[:MAX_MESSAGE]
+
+
+def similar_message(name: str, notes: list[dict], public_base: str | None) -> str:
+    if not notes:
+        return f"Nothing resembles <b>{escape(name)}</b> yet."
+    lines = [f"🧭 Similar to <b>{escape(name)}</b>"]
+    for n in notes:
+        links = _links(n["path"], n.get("obsidian"), public_base)
+        lines.append(f"• {escape(n['title'])}" + (f" — {links}" if links else ""))
+    return "\n".join(lines)[:MAX_MESSAGE]

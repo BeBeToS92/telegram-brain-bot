@@ -3,8 +3,8 @@ import os
 import httpx
 import pytest
 
-from brain_bot.core_client import CoreClient, CoreUnavailable
-from brain_bot.formatting import inbox_message, search_message
+from brain_bot.core_client import CoreClient, CoreUnavailable, NotIndexed
+from brain_bot.formatting import inbox_message, search_message, similar_message
 from brain_bot.history import History
 
 
@@ -135,3 +135,27 @@ async def test_core_failures_become_core_unavailable(monkeypatch, handler):
     patch_transport(monkeypatch, handler)
     with pytest.raises(CoreUnavailable):
         await CoreClient("http://core", "tok").inbox()
+
+
+async def test_related_quotes_the_path(monkeypatch):
+    seen = {}
+
+    def handler(request):
+        seen["path"] = request.url.raw_path.decode()
+        return httpx.Response(200, json={"notes": [{"path": "a.md", "title": "A"}]})
+
+    patch_transport(monkeypatch, handler)
+    assert await CoreClient("http://core", "tok").related("00-Inbox/a #1.md") == [{"path": "a.md", "title": "A"}]
+    assert seen["path"].startswith("/related/00-Inbox/a%20%231.md?")
+
+
+async def test_related_unknown_note(monkeypatch):
+    patch_transport(monkeypatch, lambda r: httpx.Response(404))
+    with pytest.raises(NotIndexed):
+        await CoreClient("http://core", "tok").related("00-Inbox/x.md")
+
+
+def test_similar_message_escapes():
+    assert "Nothing resembles <b>&lt;x&gt;</b>" in similar_message("<x>", [], None)
+    msg = similar_message("n", [{"path": "a.md", "title": "A <b>"}], "https://pi.example")
+    assert "A &lt;b&gt;" in msg and 'href="https://pi.example/note/a.md"' in msg

@@ -37,15 +37,16 @@ Files are named `YYYY-MM-DD HHMM <first words>.md`.
 
 Only user IDs in `ALLOWED_USER_IDS` get a reply; everyone else is logged and ignored.
 
-| Command / message | What it does |
-|-------------------|--------------|
-| voice or audio message | Transcribes it locally and saves a note (`polish: pending`). Replies with a preview. |
-| text message | Saves it as a note as-is. |
-| `/start` | Greets you and lists the commands. |
-| `/q <terms>` | Searches the vault through [brain-core](https://github.com/BeBeToS92/brain-core). Returns the top 5 notes with the matched words in bold and an Obsidian link (plus a web link if `BRAIN_PUBLIC_BASE` is set). |
-| `/inbox` | Shows how many notes are waiting in the inbox and lists the 10 newest. |
-| `/last` | Lists the last 5 notes saved since the bot started, newest first. |
-| `/undo` | Deletes the most recent capture (and commits the deletion when `GIT_SYNC=true`). Repeat to go further back. |
+| Command / message      | What it does                                                                                                                                                                                                   |
+|------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| voice or audio message | Transcribes it locally and saves a note (`polish: pending`). Replies with a preview.                                                                                                                           |
+| text message           | Saves it as a note as-is.                                                                                                                                                                                      |
+| `/start`               | Greets you and lists the commands.                                                                                                                                                                             |
+| `/q <terms>`           | Searches the vault through [brain-core](https://github.com/BeBeToS92/brain-core). Returns the top 5 notes with the matched words in bold and an Obsidian link (plus a web link if `BRAIN_PUBLIC_BASE` is set). |
+| `/similar`             | Lists notes that resemble your most recent capture and are not already linked to it (brain-core `/related`).                                                                                                   |
+| `/inbox`               | Shows how many notes are waiting in the inbox and lists the 10 newest.                                                                                                                                         |
+| `/last`                | Lists the last 5 notes saved since the bot started, newest first.                                                                                                                                              |
+| `/undo`                | Deletes the most recent capture (and commits the deletion when `GIT_SYNC=true`). Repeat to go further back.                                                                                                    |
 
 Notes on the details:
 
