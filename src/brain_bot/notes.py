@@ -8,7 +8,7 @@ from pathlib import Path
 _UNSAFE = re.compile(r'[\\/:*?"<>|#^\[\]\n\r\t]+')
 _TITLE_WORDS = 8
 
-# Kinds that carry a raw Whisper transcript worth rewriting (see brain-core's polish job).
+# Kinds that carry a raw Whisper transcript worth tidying (the vault's /polish-inbox command).
 POLISHABLE = frozenset({"voice", "audio"})
 
 
@@ -31,8 +31,8 @@ class Note:
 def render(note: Note) -> str:
     """Vault frontmatter contract (title, type, lang, aliases, tags, created, status) plus capture keys.
 
-    `polish: pending` is the whole contract with brain-core: it rewrites the body of
-    voice/audio notes once and keeps this raw transcript in a callout. Text is never polished.
+    `polish: pending` is the whole contract with whatever polishes notes later (the vault's
+    /polish-inbox command, which sets done or skipped). Text notes carry no `polish` key.
     """
     lines = [
         "---",
@@ -46,7 +46,6 @@ def render(note: Note) -> str:
         "status: draft",
         "source: telegram",
         f"kind: {note.kind}",
-        f"captured: {note.created.isoformat(timespec='seconds')}",
     ]
     if note.duration is not None:
         lines.append(f"duration: {round(note.duration)}")

@@ -1,6 +1,8 @@
 # Telegram Brain Bot
 
-A Telegram bot that turns voice messages, audio files and text messages into markdown notes for an Obsidian vault. It transcribes speech locally with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), so audio never leaves your machine. It's built to run on a Raspberry Pi 5.
+A Telegram bot that turns voice messages, audio files and text messages into markdown notes for an Obsidian vault. It
+transcribes speech locally with [faster-whisper](https://github.com/SYSTRAN/faster-whisper), so audio never leaves your
+machine. It's built to run on a Raspberry Pi 5.
 
 Each message becomes one note:
 
@@ -25,7 +27,10 @@ polish: pending
 The transcribed text…
 ```
 
-The frontmatter follows the vault's note contract. `kind` is `voice`, `audio` or `text`. `polish: pending` is written for voice and audio notes only: it is the hand-off to an optional separate service that rewrites the raw transcript later. If you don't run one, the key is harmless and you can ignore it. Tags are the vault's tags; change `Note.tags` in `notes.py` if your vault uses other ones.
+The frontmatter follows the vault's note contract. `kind` is `voice`, `audio` or `text`. `polish: pending` is written
+for voice and audio notes only: it marks a raw transcript that has not been tidied up yet, for whatever polishes it
+later (in the author's vault, a Claude Code command run at the desktop). If you don't polish notes, the key is harmless
+and you can ignore it. Tags are the vault's tags; change `Note.tags` in `notes.py` if your vault uses other ones.
 
 Files are named `YYYY-MM-DD HHMM <first words>.md`.
 
@@ -44,7 +49,8 @@ Files are named `YYYY-MM-DD HHMM <first words>.md`.
 
 4. Run it: `.venv/bin/python -m brain_bot`
 
-The first run downloads the Whisper model (about 480 MB for `small`). You don't need system ffmpeg, because faster-whisper decodes Telegram's Opus audio through PyAV.
+The first run downloads the Whisper model (about 480 MB for `small`). You don't need system ffmpeg, because
+faster-whisper decodes Telegram's Opus audio through PyAV.
 
 ## Running on the Pi with systemd
 
@@ -72,7 +78,9 @@ docker compose up -d --build
 docker compose logs -f
 ```
 
-The Whisper model cache lives in a named volume (`whisper-cache`), so it survives `docker compose down` and isn't re-downloaded on every restart. If you use `GIT_SYNC=true` with an SSH remote, uncomment the `~/.ssh` and `~/.gitconfig` mounts in `docker-compose.yml`.
+The Whisper model cache lives in a named volume (`whisper-cache`), so it survives `docker compose down` and isn't
+re-downloaded on every restart. If you use `GIT_SYNC=true` with an SSH remote, uncomment the `~/.ssh` and `~/.gitconfig`
+mounts in `docker-compose.yml`.
 
 To update after a `git pull`: `docker compose up -d --build`.
 
@@ -80,18 +88,20 @@ To update after a `git pull`: `docker compose up -d --build`.
 
 `NOTES_DIR` can be any folder. There are two common setups:
 
-- **Git**: point `NOTES_DIR` at the inbox folder of a git-cloned vault and set `GIT_SYNC=true`. Each note is then committed and pushed. On your computer, use the Obsidian Git plugin or `git pull`.
+- **Git**: point `NOTES_DIR` at the inbox folder of a git-cloned vault and set `GIT_SYNC=true`. Each note is then
+  committed and pushed. On your computer, use the Obsidian Git plugin or `git pull`.
 - **Syncthing**: sync `NOTES_DIR` with your vault's inbox folder. No git is needed.
 
 ## Choosing a model
 
-| Model  | Speed on Pi 5 | Accuracy |
-|--------|---------------|----------|
-| `base` | fast          | ok for clear speech |
-| `small`| ~real time    | good (default) |
-| `medium` | slow        | better, uses ~2 GB RAM |
+| Model    | Speed on Pi 5 | Accuracy               |
+|----------|---------------|------------------------|
+| `base`   | fast          | ok for clear speech    |
+| `small`  | ~real time    | good (default)         |
+| `medium` | slow          | better, uses ~2 GB RAM |
 
-Set `WHISPER_LANGUAGE` (for example `it`) if you always speak the same language. This skips language detection and makes transcripts more accurate.
+Set `WHISPER_LANGUAGE` (for example `it`) if you always speak the same language. This skips language detection and makes
+transcripts more accurate.
 
 ## Tests
 
