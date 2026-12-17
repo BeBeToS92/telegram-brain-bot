@@ -19,7 +19,6 @@ created: 2026-09-27
 status: draft
 source: telegram
 kind: voice
-captured: 2026-09-27T23:30:00+02:00
 duration: 42
 polish: pending
 ---
@@ -33,6 +32,29 @@ later (in the author's vault, a Claude Code command run at the desktop). If you 
 and you can ignore it. Tags are the vault's tags; change `Note.tags` in `notes.py` if your vault uses other ones.
 
 Files are named `YYYY-MM-DD HHMM <first words>.md`.
+
+## Commands
+
+Only user IDs in `ALLOWED_USER_IDS` get a reply; everyone else is logged and ignored.
+
+| Command / message | What it does |
+|-------------------|--------------|
+| voice or audio message | Transcribes it locally and saves a note (`polish: pending`). Replies with a preview. |
+| text message | Saves it as a note as-is. |
+| `/start` | Greets you and lists the commands. |
+| `/q <terms>` | Searches the vault through [brain-core](https://github.com/BeBeToS92/brain-core). Returns the top 5 notes with the matched words in bold and an Obsidian link (plus a web link if `BRAIN_PUBLIC_BASE` is set). |
+| `/inbox` | Shows how many notes are waiting in the inbox and lists the 10 newest. |
+| `/last` | Lists the last 5 notes saved since the bot started, newest first. |
+| `/undo` | Deletes the most recent capture (and commits the deletion when `GIT_SYNC=true`). Repeat to go further back. |
+
+Notes on the details:
+
+- `/q` and `/inbox` need brain-core running. Set `BRAIN_API_TOKEN` (the same token as brain-core's), and
+  `BRAIN_API_BASE` if it isn't on `http://127.0.0.1:8080`. Without a token they say search is not configured; if
+  brain-core is down they say it is unreachable. Capturing is never affected.
+- `/last` and `/undo` only know about notes saved by the running process; after a restart the list is empty.
+- `/undo` refuses to delete a note that changed since capture (for example one already polished or edited by you), a
+  note that is already gone, or any file outside `NOTES_DIR`.
 
 ## Setup
 

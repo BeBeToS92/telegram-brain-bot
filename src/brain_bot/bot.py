@@ -7,7 +7,10 @@ from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
 from .config import Config
-from .git_sync import commit_and_push
+from .core_client import CoreClient, CoreUnavailable
+from .formatting import inbox_message, search_message
+from .git_sync import commit_and_push, remove_and_push
+from .history import History
 from .notes import Note, save
 from .transcriber import Transcriber
 
@@ -18,17 +21,22 @@ PREVIEW_CHARS = 500
 
 def build_app(cfg: Config, transcriber: Transcriber) -> Application:
     allowed = filters.User(user_id=cfg.allowed_user_ids)
+    history = History(cfg.notes_dir)
+    core = CoreClient(cfg.api_base, cfg.api_token) if cfg.api_token else None
+    html = {"parse_mode": "HTML", "disable_web_page_preview": True}
 
     async def store(note: Note) -> Path:
         path = await asyncio.to_thread(save, note, cfg.notes_dir)
         log.info("Saved %s", path)
+        history.record(path)
         if cfg.git_sync:
             await asyncio.to_thread(commit_and_push, path)
         return path
 
     async def start(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
         await update.effective_message.reply_text(
-            "Send me a voice message or text and I'll save it as a markdown note."
+            "Send me a voice message or text and I'll save it as a markdown note.\n\n"
+            "/q <terms> search the vault\n/inbox what is waiting\n/last recent captures\n/undo delete the last capture"
         )
 
     async def on_text(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
@@ -69,12 +77,66 @@ def build_app(cfg: Config, transcriber: Transcriber) -> Application:
         preview = result.text[:PREVIEW_CHARS] + ("…" if len(result.text) > PREVIEW_CHARS else "")
         await status.edit_text(f"✅ Saved {path.name}\n\n{preview}")
 
+    async def ask_core(update: Update, call):
+        """Run a core call, answering the user if the core is missing or down."""
+        msg = update.effective_message
+        if core is None:
+            await msg.reply_text("Search is not configured (set BRAIN_API_TOKEN).")
+            return None
+        try:
+            return await call(core)
+        except CoreUnavailable:
+            log.exception("brain-core request failed")
+            await msg.reply_text("❌ brain-core is not reachable right now. Captures still work.")
+            return None
+
+    async def q(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        query = " ".join(context.args).strip()
+        if not query:
+            await update.effective_message.reply_text("Usage: /q <search terms>")
+            return
+        hits = await ask_core(update, lambda c: c.search(query, limit=5))
+        if hits is not None:
+            await update.effective_message.reply_text(
+                search_message(query, hits, cfg.public_base or None), **html)
+
+    async def inbox(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
+        res = await ask_core(update, lambda c: c.inbox(limit=10))
+        if res is not None:
+            await update.effective_message.reply_text(
+                inbox_message(*res, cfg.public_base or None), **html)
+
+    async def last(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
+        recent = history.last(5)
+        if not recent:
+            await update.effective_message.reply_text("Nothing captured since the bot started.")
+            return
+        await update.effective_message.reply_text("🕘 Recent captures (newest first):\n" + "\n".join(f"• {s.path.name}" for s in recent))
+
+    async def undo(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
+        outcome, path = history.undo()
+        if outcome == "deleted" and cfg.git_sync:
+            await asyncio.to_thread(remove_and_push, path)
+        replies = {
+            "empty": "Nothing to undo.",
+            "gone": f"Already gone: {path.name}" if path else "",
+            "outside": "Refusing to delete a file outside the notes folder.",
+            "changed": f"{path.name} was edited or polished since capture, so I left it. Delete it by hand." if path else "",
+            "deleted": f"🗑️ Deleted {path.name}" if path else "",
+        }
+        log.info("undo: %s %s", outcome, path)
+        await update.effective_message.reply_text(replies[outcome])
+
     async def on_unauthorized(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
         user = update.effective_user
         log.warning("Ignoring message from unauthorized user %s (%s)", user.id if user else "?", user.username if user else "?")
 
     app = Application.builder().token(cfg.telegram_token).build()
     app.add_handler(CommandHandler("start", start, filters=allowed))
+    app.add_handler(CommandHandler("q", q, filters=allowed))
+    app.add_handler(CommandHandler("inbox", inbox, filters=allowed))
+    app.add_handler(CommandHandler("last", last, filters=allowed))
+    app.add_handler(CommandHandler("undo", undo, filters=allowed))
     app.add_handler(MessageHandler(allowed & (filters.VOICE | filters.AUDIO), on_audio))
     app.add_handler(MessageHandler(allowed & filters.TEXT & ~filters.COMMAND, on_text))
     app.add_handler(MessageHandler(~allowed, on_unauthorized))

@@ -29,7 +29,6 @@ def test_render_voice_frontmatter_follows_vault_contract_and_marks_polish_pendin
         "status: draft\n"
         "source: telegram\n"
         "kind: voice\n"
-        "captured: 2026-09-27T21:30:00+00:00\n"
         "duration: 13\n"
         "polish: pending\n"
         "---\n"

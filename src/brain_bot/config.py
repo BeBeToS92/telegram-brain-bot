@@ -15,6 +15,10 @@ class Config:
     whisper_language: str | None
     default_lang: str
     git_sync: bool
+    # brain-core (Phase 3). Without a token the search commands answer "not configured".
+    api_base: str = "http://127.0.0.1:8080"
+    api_token: str = ""
+    public_base: str = ""
 
 
 def load_config() -> Config:
@@ -41,4 +45,7 @@ def load_config() -> Config:
         whisper_language=os.environ.get("WHISPER_LANGUAGE") or None,
         default_lang=os.environ.get("DEFAULT_LANG", "it").strip().lower() or "it",
         git_sync=os.environ.get("GIT_SYNC", "false").lower() in {"1", "true", "yes"},
+        api_base=os.environ.get("BRAIN_API_BASE", "http://127.0.0.1:8080").strip(),
+        api_token=os.environ.get("BRAIN_API_TOKEN", "").strip(),
+        public_base=os.environ.get("BRAIN_PUBLIC_BASE", "").strip(),
     )
