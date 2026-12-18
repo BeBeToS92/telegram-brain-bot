@@ -1,8 +1,8 @@
 import logging
 
-from bot import build_app
-from config import load_config
-from transcriber import Transcriber
+from .bot import build_app
+from .config import load_config
+from .transcriber import Transcriber
 
 
 def main() -> None:

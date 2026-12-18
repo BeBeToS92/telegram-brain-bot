@@ -7,15 +7,15 @@ from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import (Application, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler,
                           filters)
 
-from config import Config
-from core_client import CoreClient, CoreRejected, CoreUnavailable, NotIndexed
-from formatting import (answer_message, conflict_message, inbox_message, notes_message, search_message,
+from .config import Config
+from .core_client import CoreClient, CoreRejected, CoreUnavailable, NotIndexed
+from .formatting import (answer_message, conflict_message, inbox_message, notes_message, search_message,
                          similar_message, todo_message)
-from git_sync import commit_and_push, remove_and_push
-from history import History
-from notes import Note, save
-from transcriber import Transcriber
-from watchdog import Watchdog
+from .git_sync import commit_and_push, remove_and_push
+from .history import History
+from .notes import Note, save
+from .transcriber import Transcriber
+from .watchdog import Watchdog
 
 log = logging.getLogger(__name__)
 
