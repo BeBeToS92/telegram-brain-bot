@@ -13,6 +13,10 @@ class NotIndexed(Exception):
     """brain-core does not know this note (yet)."""
 
 
+class CoreRejected(Exception):
+    """brain-core understood and said no: stale, already resolved or unknown. The text is for the user."""
+
+
 @dataclass(frozen=True)
 class CoreClient:
     api_base: str
@@ -31,6 +35,8 @@ class CoreClient:
                 )
             if r.status_code == 404 and path.startswith("/related/"):
                 raise NotIndexed(path)
+            if r.status_code in (404, 409):
+                raise CoreRejected(r.json().get("detail", "Not found"))
             r.raise_for_status()
             return r.json()
         except (httpx.HTTPError, ValueError) as e:
@@ -53,3 +59,38 @@ class CoreClient:
     async def related(self, path: str, limit: int = 5) -> list[dict]:
         """Unlinked neighbours of a note, by its vault-relative path."""
         return (await self._get("/related/" + quote(path), {"limit": limit}))["notes"]
+
+    # -- ambient (Phase 6) ---------------------------------------------------
+
+    async def status(self) -> str:
+        """/healthz is public. Anything but a sane answer counts as down."""
+        try:
+            async with httpx.AsyncClient(timeout=5) as client:
+                r = await client.get(self.api_base.rstrip("/") + "/healthz")
+                r.raise_for_status()
+                return "degraded" if r.json()["status"] != "ok" else "ok"
+        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            return "down"
+
+    async def digest(self) -> dict:
+        # May ask restic, which talks to the off-site repository.
+        return await self._request("GET", "/digest", timeout=120.0)
+
+    async def yesterday(self) -> dict:
+        return await self._get("/yesterday", {})
+
+    async def conflicts(self) -> list[dict]:
+        return (await self._get("/conflicts", {}))["conflicts"]
+
+    async def resolve(self, ident: str, rev: str, keep: str) -> dict:
+        return await self._request("POST", f"/conflicts/{quote(ident)}", data={"rev": rev, "keep": keep},
+                                   timeout=60.0)
+
+    async def todos(self) -> dict:
+        return await self._get("/todo", {})
+
+    async def done(self, key: str) -> dict:
+        return await self._request("POST", f"/todo/{quote(key)}/done")
+
+    async def resurface(self, ident: str, action: str) -> dict:
+        return await self._request("POST", f"/resurface/{quote(ident)}", data={"action": action})

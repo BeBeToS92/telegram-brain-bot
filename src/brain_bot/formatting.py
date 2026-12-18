@@ -71,3 +71,58 @@ def similar_message(name: str, notes: list[dict], public_base: str | None) -> st
         links = _links(n["path"], n.get("obsidian"), public_base)
         lines.append(f"• {escape(n['title'])}" + (f" — {links}" if links else ""))
     return "\n".join(lines)[:MAX_MESSAGE]
+
+
+DIFF_CHARS = 2500
+
+
+def conflict_message(number: int, c: dict) -> str:
+    who = f"conflict from {c['device']}" if c.get("device") else "conflict"
+    head = f"{number}. <b>{escape(c['path'])}</b>\n{escape(who)}" + (f", {c['when']}" if c.get("when") else "")
+    if c.get("missing"):
+        head += "\nThe note itself is gone: keeping the conflict restores it."
+    if c.get("diff") is None:
+        return head + "\n(binary file, no diff)"
+    head += f"\n+{c['added']} / -{c['removed']} lines vs current"
+    diff = c["diff"]
+    if len(diff) > DIFF_CHARS:
+        diff = diff[:DIFF_CHARS] + "\n… (cut: check the file before choosing)"
+    # Escaping can grow the text past the limit: trim the raw diff, never the finished HTML.
+    while diff and len(head) + len(escape(diff)) > MAX_MESSAGE:
+        diff = diff[: int(len(diff) * 0.8)]
+    return f"{head}\n<pre>{escape(diff)}</pre>" if diff else head + "\nSame text, only bytes differ."
+
+
+def todo_message(data: dict, needle: str = "") -> str:
+    """Open tasks grouped by note. Whole lines are dropped to fit, never cut through a tag."""
+    groups = data["notes"]
+    if needle:
+        groups = [g for g in groups if needle.lower() in f"{g['path']} {g['title']}".lower()]
+    total = sum(len(g["items"]) for g in groups)
+    if not total:
+        return f"No open todos matching “{escape(needle)}”." if needle else "No open todos. 🎉"
+    overdue = sum(1 for g in groups for i in g["items"] if i["overdue"])
+    text = f"☑️ <b>{total}</b> open" + (f" ({overdue} overdue)" if overdue else "")
+    shown = 0
+    for g in groups:
+        head = f"\n\n<b>{escape(g['title'])}</b> ({len(g['items'])})"
+        for item in g["items"]:
+            flag = "⚠️ " if item["overdue"] else ""
+            line = f"\n• {flag}{escape(item['text'][:200])} /done_{item['key']}"
+            if len(text) + len(head) + len(line) > MAX_MESSAGE - 80:
+                return text + f"\n\n…and {total - shown} more. Narrow it with /todo &lt;note name&gt;"
+            text += head + line
+            head, shown = "", shown + 1
+    return text
+
+
+def notes_message(heading: str, notes: list[dict], public_base: str | None) -> str:
+    lines = [heading]
+    for n in notes:
+        links = _links(n["path"], n.get("obsidian"), public_base)
+        line = f"• {escape(n['title'])}" + (f" — {links}" if links else "")
+        if sum(map(len, lines)) + len(line) > MAX_MESSAGE - 80:
+            lines.append(f"…and {len(notes) - len(lines) + 1} more")
+            break
+        lines.append(line)
+    return "\n".join(lines)

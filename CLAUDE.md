@@ -9,7 +9,8 @@ transcribes locally with faster-whisper and is deployed on a Raspberry Pi 5 (aar
     - `notes.py`: renders frontmatter and names files.
     - `git_sync.py`: optional commit and push.
     - `config.py`: reads environment variables from `.env`.
-    - `core_client.py`: async httpx client over brain-core (`/q`, `/ask`, `/inbox`, `/similar`). No search logic lives in the bot.
+    - `core_client.py`: async httpx client over brain-core (`/q`, `/ask`, `/inbox`, `/similar`, `/digest`, `/todo`, `/conflicts`). No search logic lives in the bot.
+    - `watchdog.py`: alerts when brain-core is down. The only health check that lives outside the core.
     - `formatting.py`: Telegram HTML for results, pure. `history.py`: in-memory stack behind `/last` and `/undo`.
 - Run it: `.venv/bin/python -m brain_bot`. Test it: `.venv/bin/pytest`.
 - Keep `notes.py` free of heavy imports so tests run without Whisper installed.

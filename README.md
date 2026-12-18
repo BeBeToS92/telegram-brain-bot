@@ -45,6 +45,10 @@ Only user IDs in `ALLOWED_USER_IDS` get a reply; everyone else is logged and ign
 | `/q <terms>`           | Searches the vault through [brain-core](https://github.com/BeBeToS92/brain-core). Returns the top 5 notes with the matched words in bold and an Obsidian link (plus a web link if `BRAIN_PUBLIC_BASE` is set). |
 | `/ask <question>`      | Answers from the vault through brain-core, with the cited notes linked.                                                                                                                                        |
 | `/similar`             | Lists notes that resemble your most recent capture and are not already linked to it (brain-core `/related`).                                                                                                   |
+| `/digest`              | Today's digest from brain-core, the same one it sends at 08:00.                                                                                                                                                |
+| `/todo [note]`         | Open checkboxes across the vault, grouped by note. Tap `/done_<id>` (or send `/done <id>`) to tick one.                                                                                                        |
+| `/conflicts`           | Syncthing conflicts with their diff and two buttons: keep current or keep conflict.                                                                                                                            |
+| `/yesterday`           | Notes touched yesterday.                                                                                                                                                                                       |
 | `/inbox`               | Shows how many notes are waiting in the inbox and lists the 10 newest.                                                                                                                                         |
 | `/last`                | Lists the last 5 notes saved since the bot started, newest first.                                                                                                                                              |
 | `/undo`                | Deletes the most recent capture (and commits the deletion when `GIT_SYNC=true`). Repeat to go further back.                                                                                                    |
@@ -54,6 +58,9 @@ Notes on the details:
 - `/q` and `/inbox` need brain-core running. Set `BRAIN_API_TOKEN` (the same token as brain-core's), and
   `BRAIN_API_BASE` if it isn't on `http://127.0.0.1:8080`. Without a token they say search is not configured; if
   brain-core is down they say it is unreachable. Capturing is never affected.
+- The bot also watches brain-core: every 5 minutes it reads `/healthz` and sends one message when the core goes down
+  (or its scheduler stalls) and one when it is back. This needs `BRAIN_API_TOKEN` to be set. The morning digest and the
+  other health alerts are sent by brain-core itself; the bot only handles their buttons.
 - `/last` and `/undo` only know about notes saved by the running process; after a restart the list is empty.
 - `/undo` refuses to delete a note that changed since capture (for example one already polished or edited by you), a
   note that is already gone, or any file outside `NOTES_DIR`.
