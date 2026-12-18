@@ -32,6 +32,25 @@ def search_message(query: str, hits: list[dict], public_base: str | None) -> str
     return "\n\n".join(blocks)[:MAX_MESSAGE]
 
 
+def answer_message(data: dict, public_base: str | None) -> str:
+    warnings = []
+    if data.get("invalid"):
+        warnings.append("⚠️ Cites sources that don't exist.")
+    if data.get("uncited"):
+        warnings.append("⚠️ No citations: treat with suspicion.")
+    sources = []
+    for s in data.get("sources", []):
+        links = _links(s["path"], s.get("obsidian"), public_base)
+        sources.append(f"[{s['n']}] {escape(s['title'])}" + (f" — {links}" if links else ""))
+    tail = "\n".join(warnings + sources)
+    # Trim the raw answer, never the finished HTML: a cut tag or entity makes Telegram reject it.
+    answer = data["answer"]
+    room = MAX_MESSAGE - len(tail) - 2
+    while len(escape(answer)) > room:
+        answer = answer[: int(len(answer) * 0.9)].rstrip() + "…"
+    return f"{escape(answer)}\n\n{tail}" if tail else escape(answer)
+
+
 def inbox_message(count: int, notes: list[dict], public_base: str | None) -> str:
     if not count:
         return "Inbox is empty. 🎉"

@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from brain_bot.core_client import CoreClient, CoreUnavailable, NotIndexed
-from brain_bot.formatting import inbox_message, search_message, similar_message
+from brain_bot.formatting import answer_message, inbox_message, search_message, similar_message
 from brain_bot.history import History
 
 
@@ -159,3 +159,22 @@ def test_similar_message_escapes():
     assert "Nothing resembles <b>&lt;x&gt;</b>" in similar_message("<x>", [], None)
     msg = similar_message("n", [{"path": "a.md", "title": "A <b>"}], "https://pi.example")
     assert "A &lt;b&gt;" in msg and 'href="https://pi.example/note/a.md"' in msg
+
+
+async def test_ask_posts_the_question(monkeypatch):
+    seen = {}
+
+    def handler(request):
+        seen["method"], seen["body"] = request.method, request.content.decode()
+        return httpx.Response(200, json={"answer": "a"})
+
+    patch_transport(monkeypatch, handler)
+    assert await CoreClient("http://core", "tok").ask("che cosa?") == {"answer": "a"}
+    assert seen == {"method": "POST", "body": "question=che+cosa%3F"}
+
+
+def test_answer_message_escapes_links_and_fits():
+    data = {"answer": "<b> [1] " + "&" * 6000, "uncited": False, "invalid": [9],
+            "sources": [{"n": 1, "path": "a.md", "title": "A <x>", "obsidian": "obsidian://open?file=a"}]}
+    msg = answer_message(data, None)
+    assert len(msg) <= 4000 and "&lt;b&gt; [1]" in msg and "A &lt;x&gt;" in msg and "don't exist" in msg

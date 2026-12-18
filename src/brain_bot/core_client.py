@@ -18,14 +18,16 @@ class CoreClient:
     api_base: str
     token: str
     timeout: float = 10.0
+    ask_timeout: float = 180.0
 
-    async def _get(self, path: str, params: dict) -> dict:
+    async def _request(self, method: str, path: str, *, timeout: float | None = None, **kw) -> dict:
         try:
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
-                r = await client.get(
+            async with httpx.AsyncClient(timeout=timeout or self.timeout) as client:
+                r = await client.request(
+                    method,
                     self.api_base.rstrip("/") + path,
-                    params=params,
                     headers={"Authorization": f"Bearer {self.token}", "Accept": "application/json"},
+                    **kw,
                 )
             if r.status_code == 404 and path.startswith("/related/"):
                 raise NotIndexed(path)
@@ -33,6 +35,13 @@ class CoreClient:
             return r.json()
         except (httpx.HTTPError, ValueError) as e:
             raise CoreUnavailable(str(e)) from e
+
+    async def _get(self, path: str, params: dict) -> dict:
+        return await self._request("GET", path, params=params)
+
+    async def ask(self, question: str) -> dict:
+        """RAG answer with its sources. Slow: a small model, maybe loading first."""
+        return await self._request("POST", "/ask", data={"question": question}, timeout=self.ask_timeout)
 
     async def search(self, query: str, limit: int = 5) -> list[dict]:
         return (await self._get("/search", {"q": query, "limit": limit}))["results"]

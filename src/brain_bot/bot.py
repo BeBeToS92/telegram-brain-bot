@@ -8,7 +8,7 @@ from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandl
 
 from .config import Config
 from .core_client import CoreClient, CoreUnavailable, NotIndexed
-from .formatting import inbox_message, search_message, similar_message
+from .formatting import answer_message, inbox_message, search_message, similar_message
 from .git_sync import commit_and_push, remove_and_push
 from .history import History
 from .notes import Note, save
@@ -36,7 +36,7 @@ def build_app(cfg: Config, transcriber: Transcriber) -> Application:
     async def start(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
         await update.effective_message.reply_text(
             "Send me a voice message or text and I'll save it as a markdown note.\n\n"
-            "/q <terms> search the vault\n/inbox what is waiting\n/similar notes like your last capture\n/last recent captures\n/undo delete the last capture"
+            "/q <terms> search the vault\n/ask <question> answer from the vault\n/inbox what is waiting\n/similar notes like your last capture\n/last recent captures\n/undo delete the last capture"
         )
 
     async def on_text(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
@@ -100,6 +100,18 @@ def build_app(cfg: Config, transcriber: Transcriber) -> Application:
             await update.effective_message.reply_text(
                 search_message(query, hits, cfg.public_base or None), **html)
 
+    async def ask(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        question = " ".join(context.args).strip()
+        if not question:
+            await update.effective_message.reply_text("Usage: /ask <question>")
+            return
+        status = await update.effective_message.reply_text("🤔 Thinking…")
+        data = await ask_core(update, lambda c: c.ask(question))
+        if data is None:
+            await status.delete()
+            return
+        await status.edit_text(answer_message(data, cfg.public_base or None), **html)
+
     async def inbox(update: Update, _: ContextTypes.DEFAULT_TYPE) -> None:
         res = await ask_core(update, lambda c: c.inbox(limit=10))
         if res is not None:
@@ -151,6 +163,8 @@ def build_app(cfg: Config, transcriber: Transcriber) -> Application:
     app = Application.builder().token(cfg.telegram_token).build()
     app.add_handler(CommandHandler("start", start, filters=allowed))
     app.add_handler(CommandHandler("q", q, filters=allowed))
+    # block=False: a slow answer must not hold up captures.
+    app.add_handler(CommandHandler("ask", ask, filters=allowed, block=False))
     app.add_handler(CommandHandler("inbox", inbox, filters=allowed))
     app.add_handler(CommandHandler("similar", similar, filters=allowed))
     app.add_handler(CommandHandler("last", last, filters=allowed))
