@@ -1,6 +1,6 @@
 [project]
 name = "telegram-brain-bot"
-version = "0.1.0"
+version = "0.0.2"
 description = "Telegram bot that turns voice and text messages into Obsidian-ready markdown notes"
 readme = "README.md"
 requires-python = ">=3.11"
